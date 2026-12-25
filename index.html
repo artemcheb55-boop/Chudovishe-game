@@ -1,0 +1,559 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+<title>Республика Чудовище</title>
+<script src="https://telegram.org"></script>
+<style>
+*{box-sizing:border-box;margin:0;padding:0;user-select:none;-webkit-user-select:none;-webkit-touch-callout:none}
+html,body{width:100%;height:100%;overflow:hidden;background:#1e222b;color:#e2e8f0;font-family:'Segoe UI',system-ui,-apple-system,sans-serif;display:flex;flex-direction:column}
+#sceneWrap{position:relative;width:100%;height:55%;min-height:285px;overflow:hidden;border-bottom:2px solid #2d3340}
+canvas{display:block;width:100%;height:100%;touch-action:none}
+#topLeftCard{position:absolute;top:10px;left:10px;background:rgba(37,78,168,0.88);border:1.5px solid rgba(147,197,253,0.45);border-radius:12px;padding:7px 11px;backdrop-filter:blur(4px);z-index:10;box-shadow:0 4px 12px rgba(0,0,0,0.3)}
+#locTitle{font-size:13px;font-weight:700;color:#fff;margin-bottom:4px}
+#artemBadge{display:inline-block;background:rgba(15,23,42,0.55);color:#cbd5e1;font-size:11px;font-weight:600;padding:3px 8px;border-radius:7px;border:1px solid rgba(255,255,255,0.2);cursor:pointer}
+#artemBadge.ready{background:#059669;color:#fff;border-color:#6ee7b7;animation:pulse 1.4s infinite}
+@keyframes pulse{0%,100%{transform:scale(1)}50%{transform:scale(1.05)}}
+#topRightBtns{position:absolute;top:10px;right:10px;display:flex;gap:7px;z-index:10}
+.circle-btn{width:36px;height:36px;border-radius:50%;background:rgba(30,35,45,0.78);border:1.5px solid rgba(255,255,255,0.25);color:#fff;font-size:15px;display:flex;align-items:center;justify-content:center;cursor:pointer;backdrop-filter:blur(4px)}
+.circle-btn:active{transform:scale(0.92)}
+#toastMsg{position:absolute;bottom:10px;left:50%;transform:translateX(-50%);background:rgba(15,23,42,0.94);color:#fde047;border:1px solid #eab308;padding:5px 12px;border-radius:14px;font-size:11px;font-weight:700;opacity:0;transition:opacity 0.25s;pointer-events:none;z-index:20;white-space:nowrap}
+#bottomPanel{flex:1;background:#1e222b;padding:10px 12px;display:flex;flex-direction:column;justify-content:space-between;overflow-y:auto}
+.stats-row{display:flex;justify-content:space-around;text-align:center;margin-bottom:6px}
+.stat-label{font-size:11px;color:#94a3b8;margin-bottom:2px}
+.stat-val{font-size:16px;font-weight:800;color:#f8fafc}
+.prog-track{width:100%;height:7px;background:#2e3440;border-radius:6px;overflow:hidden;margin-bottom:10px}
+.prog-fill{height:100%;width:1%;background:linear-gradient(90deg,#60a5fa,#93c5fd);border-radius:6px;transition:width 0.25s}
+.ach-grid{display:grid;grid-template-columns:1fr 1fr;gap:6px;margin-bottom:8px}
+.ach-pill{background:#282d37;border:1px solid #373e4c;border-radius:9px;padding:6px 8px;font-size:10.5px;font-weight:600;color:#94a3b8;display:flex;align-items:center;gap:5px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.ach-pill.unlocked{background:rgba(16,185,129,0.16);border-color:#10b981;color:#6ee7b7}
+.ctrl-row{display:grid;grid-template-columns:repeat(4,1fr);gap:5px;margin-top:4px}
+.nav-pill{background:#2b313d;border:1px solid #475569;color:#e2e8f0;padding:7px 4px;border-radius:9px;font-size:10.5px;font-weight:700;text-align:center;cursor:pointer;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.nav-pill.active{background:#2563eb;border-color:#60a5fa;color:#fff}
+#dpadRow{display:none;gap:8px;margin-bottom:6px}
+.dpad-btn{flex:1;background:#334155;border:1px solid #64748b;color:#fff;padding:9px;border-radius:10px;font-size:14px;font-weight:bold;text-align:center}
+.dpad-btn:active{background:#475569}
+</style>
+</head>
+<body>
+<div id="sceneWrap">
+<canvas id="gameCanvas"></canvas>
+<div id="topLeftCard">
+<div id="locTitle">Республика Чудовище</div>
+<div id="artemBadge">г. Артём · 500</div>
+</div>
+<div id="topRightBtns">
+<button id="timeBtn" class="circle-btn" title="Время суток">☀️</button>
+<button id="soundBtn" class="circle-btn" title="Звук">🔊</button>
+<button id="pauseBtn" class="circle-btn" title="Пауза">⏸</button>
+</div>
+<div id="toastMsg"></div>
+</div>
+
+<div id="bottomPanel">
+<div>
+<div class="stats-row">
+<div><div class="stat-label">Очки</div><div class="stat-val" id="scoreVal">0</div></div>
+<div><div class="stat-label" id="cleanLabel">Чистота стопы</div><div class="stat-val" id="cleanVal">100 %</div></div>
+<div><div class="stat-label" id="goalLabel">г. Артём</div><div class="stat-val" id="goalVal">0 / 500</div></div>
+</div>
+<div class="prog-track"><div class="prog-fill" id="progBar"></div></div>
+<div class="ach-grid">
+<div class="ach-pill" id="ach1">🔒 Страж Стопы</div>
+<div class="ach-pill" id="ach2">🔒 Гроза Босс-Мухи</div>
+<div class="ach-pill" id="ach3">🔒 Мойщик Штыря</div>
+<div class="ach-pill" id="ach4">🔒 Турбо-Напор</div>
+<div class="ach-pill" id="ach5">🔒 Ловец Кристаллов</div>
+<div class="ach-pill" id="ach6">🔒 Танцор над Лавой</div>
+<div class="ach-pill" id="ach7">🔒 Космо-Страж</div>
+<div class="ach-pill" id="ach8">🔒 Охотник на НЛО</div>
+</div>
+</div>
+<div id="dpadRow">
+<div class="dpad-btn" id="btnLeft">◀ Влево</div>
+<div class="dpad-btn" id="btnJump">▲ Прыжок</div>
+<div class="dpad-btn" id="btnRight">Вправо ▶</div>
+</div>
+<div class="ctrl-row" id="levelSwitchRow">
+<div class="nav-pill active" id="tab1">1. Чудовище</div>
+<div class="nav-pill" id="tab2">🔒 2. Артём</div>
+<div class="nav-pill" id="tab3">🔒 3. Неможище</div>
+<div class="nav-pill" id="tab4">🔒 4. Космос</div>
+</div>
+</div>
+
+<script>
+if(window.Telegram&&window.Telegram.WebApp){const tg=window.Telegram.WebApp;tg.ready();tg.expand();}
+const canvas=document.getElementById('gameCanvas'),ctx=canvas.getContext('2d');
+const locTitle=document.getElementById('locTitle'),artemBadge=document.getElementById('artemBadge');
+const scoreVal=document.getElementById('scoreVal'),cleanLabel=document.getElementById('cleanLabel'),cleanVal=document.getElementById('cleanVal');
+const goalLabel=document.getElementById('goalLabel'),goalVal=document.getElementById('goalVal'),progBar=document.getElementById('progBar'),toastMsg=document.getElementById('toastMsg');
+const timeBtn=document.getElementById('timeBtn'),soundBtn=document.getElementById('soundBtn'),pauseBtn=document.getElementById('pauseBtn');
+const tab1=document.getElementById('tab1'),tab2=document.getElementById('tab2'),tab3=document.getElementById('tab3'),tab4=document.getElementById('tab4'),dpadRow=document.getElementById('dpadRow'),btnJump=document.getElementById('btnJump');
+let W=360,H=320;
+function resizeCanvas(){const r=canvas.getBoundingClientRect();W=canvas.width=r.width||360;H=canvas.height=r.height||320;resetLayout();}
+window.addEventListener('resize',resizeCanvas);
+
+let audioCtx=null,soundOn=true,musicTimer=null,stepIdx=0;
+function initAudio(){try{if(!audioCtx){const AC=window.AudioContext||window.webkitAudioContext;if(AC)audioCtx=new AC();}if(audioCtx&&audioCtx.state==='suspended')audioCtx.resume();}catch(e){}}
+function tone(f,t,d,v=0.07,sl=null){if(!soundOn)return;initAudio();if(!audioCtx)return;try{const o=audioCtx.createOscillator(),g=audioCtx.createGain();o.type=t;o.frequency.setValueAtTime(f,audioCtx.currentTime);if(sl)o.frequency.exponentialRampToValueAtTime(sl,audioCtx.currentTime+d);g.gain.setValueAtTime(v,audioCtx.currentTime);g.gain.exponentialRampToValueAtTime(0.001,audioCtx.currentTime+d);o.connect(g);g.connect(audioCtx.destination);o.start();o.stop(audioCtx.currentTime+d);}catch(e){}}
+const sfx={
+swat:()=>tone(250,'triangle',0.08,0.11,90),
+hit:()=>{tone(540,'square',0.07,0.11,880);setTimeout(()=>tone(760,'square',0.09,0.09),45);},
+gold:()=>{tone(660,'sine',0.09,0.14,1320);setTimeout(()=>tone(990,'triangle',0.14,0.14),60);},
+scrub:()=>tone(400+Math.random()*120,'sawtooth',0.05,0.04,520),
+hose:()=>tone(200+Math.random()*80,'sine',0.07,0.06,310),
+jump:()=>tone(230,'square',0.15,0.09,540),
+laser:()=>tone(880,'sawtooth',0.09,0.08,220),
+boom:()=>tone(120,'sawtooth',0.2,0.14,40),
+crystal:()=>{tone(880,'triangle',0.08,0.13);setTimeout(()=>tone(1320,'triangle',0.12,0.13),55);},
+lava:()=>tone(140,'sawtooth',0.22,0.15,45),
+unlock:()=>[523,659,784,1046].forEach((f,i)=>setTimeout(()=>tone(f,'square',0.13,0.11),i*80))
+};
+const melodies={
+1:[261.6,329.6,392.0,329.6,293.7,349.2,440.0,349.2],
+2:[392.0,493.9,587.3,659.3,587.3,493.9,440.0,523.3],
+3:[196.0,233.1,261.6,293.7,311.1,293.7,261.6,220.0],
+4:[329.6,329.6,329.6,261.6,392.0,329.6,261.6,392.0]
+};
+function startMusic(){if(musicTimer)clearInterval(musicTimer);musicTimer=setInterval(()=>{if(!soundOn||state.paused||!audioCtx||audioCtx.state!=='running')return;const s=melodies[state.level];tone(s[stepIdx%s.length],state.level>=3?'sawtooth':'triangle',0.17,0.025);stepIdx++;},290);}
+
+const timeList=['day','sunset','night'],timeEmoji={day:'☀️',sunset:'🌅',night:'🌙'};
+const npcQuotes=['Слава Зелёной Стопе!','Мухи не пройдут!','Улица Пятая — лучшая!','В Артём бы сейчас...','Пятка блестит!','Где моя мухобойка?'];
+const state={
+score:0,level:1,paused:false,timeMode:'day',cleanliness:100,
+unlockedArtem:false,unlockedHose:false,unlockedNemo:false,unlockedSpace:false,
+achs:{1:false,2:false,3:false,4:false,5:false,6:false,7:false,8:false},
+pointer:{x:180,y:160,down:false,swat:0},
+flies:[],seagulls:[],poops:[],stains:[],particles:[],texts:[],
+npc:{x:90,vx:0.65,speech:'',speechT:0},
+sunClicks:0,ufo:null,
+player:{x:160,y:120,vx:0,vy:0,w:30,h:36,grounded:false,jumps:0,facing:1},
+island:{x:60,y:190,w:240,h:36},crystals:[],sparks:[],
+ship:{x:165,y:230,vx:0},lasers:[],asteroids:[],stars:[],
+keys:{left:false,right:false},t:0,artemSign:{x:10,y:110,w:78,h:34}
+};
+
+function saveGame(){
+try{
+localStorage.setItem('chudovishe_save',JSON.stringify({
+score:state.score,unlockedArtem:state.unlockedArtem,unlockedHose:state.unlockedHose,
+unlockedNemo:state.unlockedNemo,unlockedSpace:state.unlockedSpace,achs:state.achs
+}));
+}catch(e){}
+}
+function loadGame(){
+try{
+const raw=localStorage.getItem('chudovishe_save');
+if(!raw)return;
+const d=JSON.parse(raw);
+state.score=d.score||0;
+state.unlockedArtem=!!d.unlockedArtem||state.score>=500;
+state.unlockedHose=!!d.unlockedHose||state.score>=1000;
+state.unlockedNemo=!!d.unlockedNemo||state.score>=10000;
+state.unlockedSpace=!!d.unlockedSpace||state.score>=25000;
+if(d.achs){
+const names={1:'Страж Стопы',2:'Гроза Босс-Мухи',3:'Мойщик Штыря',4:'Турбо-Напор',5:'Ловец Кристаллов',6:'Танцор над Лавой',7:'Космо-Страж',8:'Охотник на НЛО'};
+Object.keys(d.achs).forEach(k=>{
+if(d.achs[k]){state.achs[k]=true;const el=document.getElementById('ach'+k);if(el){el.classList.add('unlocked');el.textContent='✅ '+names[k];}}
+});
+}
+}catch(e){}
+}
+
+function showToast(m){toastMsg.textContent=m;toastMsg.style.opacity='1';clearTimeout(toastMsg._t);toastMsg._t=setTimeout(()=>toastMsg.style.opacity='0',2500);}
+function unlockAch(id,name){if(!state.achs[id]){state.achs[id]=true;const el=document.getElementById('ach'+id);if(el){el.classList.add('unlocked');el.textContent='✅ '+name;}sfx.unlock();showToast('Достижение: '+name);saveGame();}}
+
+timeBtn.addEventListener('click',()=>{initAudio();const i=(timeList.indexOf(state.timeMode)+1)%3;state.timeMode=timeList[i];timeBtn.textContent=timeEmoji[state.timeMode];});
+soundBtn.addEventListener('click',()=>{initAudio();soundOn=!soundOn;soundBtn.textContent=soundOn?'🔊':'🔇';});
+pauseBtn.addEventListener('click',()=>{state.paused=!state.paused;pauseBtn.textContent=state.paused?'▶️':'⏸';});
+
+function resetLayout(){
+state.artemSign={x:12,y:H*0.38,w:82,h:36};
+state.island={x:W*0.5-Math.min(130,W*0.36),y:H*0.64,w:Math.min(260,W*0.72),h:34};
+state.player.x=W*0.5-15;state.player.y=state.island.y-state.player.h;state.player.vx=0;state.player.vy=0;state.player.grounded=true;
+state.ship.x=W*0.5;state.ship.y=H-64;
+if(state.stars.length===0){for(let i=0;i<36;i++)state.stars.push({x:Math.random()*W,y:Math.random()*H,s:1+Math.random()*2,sp:0.5+Math.random()*1.5});}
+}
+
+function addScore(pts,x,y,col='#fde047'){
+state.score=Math.max(0,state.score+pts);
+if(x!==undefined)state.texts.push({x,y,txt:(pts>=0?'+':'')+pts,col,life:1});
+if(state.score>=100)unlockAch(1,'Страж Стопы');
+if(!state.unlockedArtem&&state.score>=500){state.unlockedArtem=true;sfx.unlock();showToast('Открыт г. Артём! Нажми на плашку или вкладку 2');}
+if(!state.unlockedHose&&state.level===2&&state.score>=1000){state.unlockedHose=true;unlockAch(4,'Турбо-Напор');}
+if(!state.unlockedNemo&&state.score>=10000){state.unlockedNemo=true;sfx.unlock();showToast('Открыт Округ Неможище!');}
+if(!state.unlockedSpace&&state.score>=25000){state.unlockedSpace=true;sfx.unlock();showToast('Открыта Космо-Стопа (Уровень 4)!');}
+saveGame();
+updateUI();
+}
+
+function updateUI(){
+scoreVal.textContent=state.score;
+cleanVal.textContent=Math.round(state.cleanliness)+' %';
+if(state.unlockedArtem){artemBadge.textContent='г. Артём · ОТКРЫТО';artemBadge.classList.add('ready');tab2.textContent='2. Артём';}
+else{artemBadge.textContent='г. Артём · 500';artemBadge.classList.remove('ready');}
+if(state.unlockedNemo)tab3.textContent='3. Неможище';
+if(state.unlockedSpace)tab4.textContent='4. Космос';
+
+if(state.level===1){
+locTitle.textContent='Республика Чудовище';cleanLabel.textContent='Чистота стопы';goalLabel.textContent='г. Артём';
+const p=Math.min(100,(state.score/500)*100);goalVal.textContent=`${Math.min(state.score,500)} / 500`;progBar.style.width=Math.max(2,p)+'%';
+}else if(state.level===2){
+locTitle.textContent='г. Артём ('+(state.unlockedHose?'Шланг 💦':'Тряпка 🧽')+')';cleanLabel.textContent='Чистота Штыря';goalLabel.textContent='Неможище';
+const p=Math.min(100,(state.score/10000)*100);goalVal.textContent=`${Math.min(state.score,10000)} / 10000`;progBar.style.width=Math.max(2,p)+'%';
+}else if(state.level===3){
+locTitle.textContent='Округ Неможище';cleanLabel.textContent='Энергия острова';goalLabel.textContent='Космос';
+const p=Math.min(100,(state.score/25000)*100);goalVal.textContent=`${Math.min(state.score,25000)} / 25000`;progBar.style.width=Math.max(2,p)+'%';
+}else{
+locTitle.textContent='Орбитальная Космо-Стопа';cleanLabel.textContent='Щит Орбиты';goalLabel.textContent='Рекорд';
+goalVal.textContent=state.score;progBar.style.width='100%';
+}
+[tab1,tab2,tab3,tab4].forEach((el,idx)=>el.classList.toggle('active',state.level===idx+1));
+dpadRow.style.display=(state.level===3||state.level===4)?'flex':'none';
+btnJump.textContent=state.level===4?'🔥 Огонь':'▲ Прыжок';
+}
+
+function switchLevel(lvl){
+if(lvl===2&&!state.unlockedArtem){showToast('Нужно набрать 500 очков у Зелёной Стопы!');return;}
+if(lvl===3&&!state.unlockedNemo){showToast('Нужно набрать 10 000 очков!');return;}
+if(lvl===4&&!state.unlockedSpace){showToast('Нужно набрать 25 000 очков!');return;}
+initAudio();state.level=lvl;state.cleanliness=100;state.particles=[];state.texts=[];resetLayout();
+if(lvl===1){while(state.flies.length<5)spawnFly(true);}
+if(lvl===2){spawnSeagull();const sp=getSpire();if(state.stains.length===0)state.stains.push({x:sp.x+sp.w*0.5,y:sp.y+sp.h*0.35,r:9,c:0},{x:sp.x+sp.w*0.5,y:sp.y+sp.h*0.65,r:10,c:0});}
+if(lvl===3){spawnCrystal();}
+if(lvl===4){state.asteroids=[];state.lasers=[];spawnAsteroid();}
+updateUI();
+}
+
+artemBadge.addEventListener('click',()=>switchLevel(2));
+tab1.addEventListener('click',()=>switchLevel(1));
+tab2.addEventListener('click',()=>switchLevel(2));
+tab3.addEventListener('click',()=>switchLevel(3));
+tab4.addEventListener('click',()=>switchLevel(4));
+
+function spawnFly(onScr=false){
+const r=Math.random(),type=r>0.9?'boss':(r>0.72?'gold':'norm'),left=Math.random()<0.5;
+state.flies.push({x:onScr?(50+Math.random()*(W-100)):(left?-20:W+20),y:H*0.22+Math.random()*(H*0.48),vx:(left?1:-1)*(1.5+Math.random()*1.8),vy:(Math.random()-0.5)*1.5,type,rad:type==='boss'?22:14,hp:type==='boss'?3:1,mhp:type==='boss'?3:1,w:Math.random()*10});
+}
+
+function swatAt(x,y){
+initAudio();state.pointer.swat=1;sfx.swat();
+// Пасхалка 1: Клик 5 раз по Солнцу/Луне вызывает секретный НЛО
+if(Math.hypot(x-W*0.61,y-H*0.18)<=28){
+state.sunClicks++;
+if(state.sunClicks===5&&!state.ufo){
+state.ufo={x:-30,y:H*0.16,vx:2.8};
+sfx.unlock();showToast('🛸 Секретный НЛО появился! Сбей его!');
+}
+return;
+}
+// Сбитие секретного НЛО
+if(state.ufo&&Math.hypot(x-state.ufo.x,y-state.ufo.y)<=32){
+sfx.gold();unlockAch(8,'Охотник на НЛО');
+addScore(250,state.ufo.x,state.ufo.y,'#38bdf8');
+for(let k=0;k<18;k++)state.particles.push({x:state.ufo.x,y:state.ufo.y,vx:(Math.random()-0.5)*8,vy:(Math.random()-0.5)*8,col:'#38bdf8',l:1.2});
+state.ufo=null;state.sunClicks=0;return;
+}
+// Пасхалка 2: Разговор с фиолетовым жителем Чудовища
+if(Math.hypot(x-state.npc.x,y-H*0.86)<=24){
+state.npc.speech=npcQuotes[Math.floor(Math.random()*npcQuotes.length)];
+state.npc.speechT=120;sfx.crystal();return;
+}
+const s=state.artemSign;
+if(x>=s.x&&x<=s.x+s.w&&y>=s.y&&y<=s.y+s.h){switchLevel(2);return;}
+for(let i=state.flies.length-1;i>=0;i--){
+const f=state.flies[i];
+if(Math.hypot(x-f.x,y-f.y)<=f.rad+34){
+f.hp--;for(let k=0;k<8;k++)state.particles.push({x:f.x,y:f.y,vx:(Math.random()-0.5)*6,vy:(Math.random()-0.5)*6,col:f.type==='gold'?'#facc15':'#4ade80',l:1});
+if(f.hp<=0){
+const pts=f.type==='gold'?9:(f.type==='boss'?25:5);
+if(f.type==='boss'){sfx.gold();unlockAch(2,'Гроза Босс-Мухи');}else if(f.type==='gold')sfx.gold();else sfx.hit();
+state.cleanliness=Math.min(100,state.cleanliness+3);
+addScore(pts,f.x,f.y-8,f.type==='gold'?'#fde047':'#86efac');
+state.flies.splice(i,1);
+}else sfx.hit();
+break;
+}}
+}
+
+function getSpire(){const w=Math.min(38,W*0.11),h=H*0.58;return{x:W*0.5-w/2,y:H*0.85-h,w,h};}
+function spawnSeagull(){const l=Math.random()<0.5;state.seagulls.push({x:l?-30:W+30,y:H*0.14+Math.random()*25,vx:(l?1:-1)*2.1,drop:false,w:0});}
+function cleanSpire(x,y){
+initAudio();const rad=state.unlockedHose?44:28;let ok=false;
+for(let i=state.stains.length-1;i>=0;i--){
+const st=state.stains[i];
+if(Math.hypot(x-st.x,y-st.y)<=rad+st.r){
+st.c+=state.unlockedHose?0.55:0.28;
+if(st.c>=1){ok=true;state.cleanliness=Math.min(100,state.cleanliness+6);unlockAch(3,'Мойщик Штыря');addScore(state.unlockedHose?4:2,st.x,st.y-6,'#7dd3fc');state.stains.splice(i,1);}
+}}
+if(state.unlockedHose){sfx.hose();state.particles.push({x,y,vx:(Math.random()-0.5)*4,vy:(Math.random()-0.5)*4,col:'#38bdf8',l:0.8});}
+else if(ok)sfx.scrub();
+}
+
+function spawnCrystal(){const isl=state.island;state.crystals.push({x:isl.x+16+Math.random()*(isl.w-32),y:-15,vy:2.1+Math.random()*1.5,r:10,rot:0});}
+function spawnSpark(){const isl=state.island;state.sparks.push({x:isl.x+14+Math.random()*(isl.w-28),y:H-28,vy:-(7.5+Math.random()*3),vx:(Math.random()-0.5)*1.5,r:8});}
+function jump(){initAudio();if(state.player.grounded||state.player.jumps<2){state.player.vy=-10.8;state.player.grounded=false;state.player.jumps++;sfx.jump();}}
+
+// Уровень 4: Космос
+function spawnAsteroid(){
+const isTg=Math.random()>0.92;
+state.asteroids.push({x:24+Math.random()*(W-48),y:-22,vy:1.6+Math.random()*1.6,r:isTg?16:(13+Math.random()*8),isTg,rot:0});
+}
+function fireLaser(){
+initAudio();
+if(state.lasers.length<5){state.lasers.push({x:state.ship.x,y:state.ship.y-18,vy:-8.5});sfx.laser();}
+}
+
+canvas.addEventListener('pointerdown',e=>{
+if(state.paused)return;
+const r=canvas.getBoundingClientRect(),x=e.clientX-r.left,y=e.clientY-r.top;
+state.pointer={x,y,down:true,swat:state.pointer.swat};
+if(state.level===1)swatAt(x,y);
+else if(state.level===2)cleanSpire(x,y);
+else if(state.level===4){state.ship.x=Math.max(20,Math.min(W-20,x));fireLaser();}
+});
+canvas.addEventListener('pointermove',e=>{
+const r=canvas.getBoundingClientRect();state.pointer.x=e.clientX-r.left;state.pointer.y=e.clientY-r.top;
+if(state.pointer.down&&!state.paused){
+if(state.level===2)cleanSpire(state.pointer.x,state.pointer.y);
+if(state.level===4)state.ship.x=Math.max(20,Math.min(W-20,state.pointer.x));
+}
+});
+window.addEventListener('pointerup',()=>state.pointer.down=false);
+window.addEventListener('keydown',e=>{
+if(['ArrowLeft','ArrowRight','ArrowUp','Space'].includes(e.code))e.preventDefault();
+if(e.code==='ArrowLeft'||e.code==='KeyA')state.keys.left=true;
+if(e.code==='ArrowRight'||e.code==='KeyD')state.keys.right=true;
+if(e.code==='ArrowUp'||e.code==='KeyW'||e.code==='Space'){
+if(state.level===3)jump();
+if(state.level===4)fireLaser();
+}
+});
+window.addEventListener('keyup',e=>{if(e.code==='ArrowLeft'||e.code==='KeyA')state.keys.left=false;if(e.code==='ArrowRight'||e.code==='KeyD')state.keys.right=false;});
+document.getElementById('btnLeft').addEventListener('pointerdown',e=>{e.preventDefault();state.keys.left=true;});
+document.getElementById('btnLeft').addEventListener('pointerup',()=>state.keys.left=false);
+document.getElementById('btnRight').addEventListener('pointerdown',e=>{e.preventDefault();state.keys.right=true;});
+document.getElementById('btnRight').addEventListener('pointerup',()=>state.keys.right=false);
+btnJump.addEventListener('pointerdown',e=>{e.preventDefault();if(state.level===3)jump();if(state.level===4)fireLaser();});
+
+function skyFill(){
+const g=ctx.createLinearGradient(0,0,0,H);
+if(state.timeMode==='day'){g.addColorStop(0,'#5b7cfa');g.addColorStop(0.55,'#93b4fc');g.addColorStop(1,'#dbeafe');}
+else if(state.timeMode==='sunset'){g.addColorStop(0,'#3b0764');g.addColorStop(0.5,'#db2777');g.addColorStop(1,'#fdba74');}
+else{g.addColorStop(0,'#090d16');g.addColorStop(0.6,'#1e293b');g.addColorStop(1,'#334155');}
+return g;
+}
+
+function drawLevel1(){
+ctx.fillStyle=skyFill();ctx.fillRect(0,0,W,H);
+ctx.fillStyle=state.timeMode==='night'?'#f8fafc':'#fde047';ctx.beginPath();ctx.arc(W*0.61,H*0.18,22,0,Math.PI*2);ctx.fill();
+ctx.fillStyle='rgba(255,255,255,0.6)';ctx.beginPath();ctx.arc(W*0.72,H*0.21,18,0,Math.PI*2);ctx.arc(W*0.77,H*0.19,22,0,Math.PI*2);ctx.arc(W*0.82,H*0.22,16,0,Math.PI*2);ctx.fill();
+
+// Секретный НЛО
+if(state.ufo){
+const u=state.ufo;ctx.save();ctx.translate(u.x,u.y);
+ctx.fillStyle='#38bdf8';ctx.beginPath();ctx.arc(0,-5,10,Math.PI,0);ctx.fill();
+ctx.fillStyle='#94a3b8';ctx.beginPath();ctx.ellipse(0,0,22,7,0,0,Math.PI*2);ctx.fill();
+ctx.fillStyle='#facc15';[-12,0,12].forEach(lx=>{ctx.beginPath();ctx.arc(lx,1,2.2,0,Math.PI*2);ctx.fill();});
+ctx.restore();
+}
+
+const hor=H*0.58;
+ctx.fillStyle=state.timeMode==='night'?'rgba(30,41,59,0.85)':'rgba(199,210,254,0.65)';
+[[25,38,115],[68,48,145],[122,36,95],[W-155,44,135],[W-105,36,105]].forEach(b=>ctx.fillRect(b[0],hor-b[2],b[1],b[2]));
+
+ctx.fillStyle='#9a6b4c';ctx.fillRect(-10,hor-62,62,62);
+ctx.fillStyle='#451a03';ctx.beginPath();ctx.moveTo(-14,hor-62);ctx.lineTo(22,hor-82);ctx.lineTo(56,hor-62);ctx.fill();
+ctx.fillStyle='#fef08a';ctx.fillRect(16,hor-44,18,16);ctx.strokeStyle='#451a03';ctx.lineWidth=2;ctx.strokeRect(16,hor-44,18,16);
+
+ctx.fillStyle='#a16244';ctx.fillRect(W-86,hor-66,76,66);
+ctx.fillStyle='#3f2312';ctx.beginPath();ctx.moveTo(W-92,hor-66);ctx.lineTo(W-48,hor-88);ctx.lineTo(W-4,hor-66);ctx.fill();
+ctx.fillStyle='#fde047';ctx.fillRect(W-68,hor-48,22,20);ctx.fillStyle='#fed7aa';ctx.fillRect(W-36,hor-48,18,20);
+ctx.fillStyle='#9a3412';for(let fx=W-94;fx<W-4;fx+=10)ctx.fillRect(fx,hor-18,7,18);
+
+ctx.fillStyle='#64748b';ctx.fillRect(0,hor,W,H-hor);
+ctx.fillStyle='#94a3b8';ctx.beginPath();ctx.moveTo(0,hor);ctx.lineTo(W*0.24,hor);ctx.lineTo(W*0.05,H);ctx.lineTo(0,H);ctx.fill();
+ctx.beginPath();ctx.moveTo(W,hor);ctx.lineTo(W*0.76,hor);ctx.lineTo(W*0.95,H);ctx.lineTo(W,H);ctx.fill();
+
+const px=W*0.13;ctx.fillStyle='#475569';ctx.fillRect(px,hor-68,4,82);
+ctx.fillStyle='#1d4ed8';ctx.strokeStyle='#fff';ctx.lineWidth=1.5;
+ctx.beginPath();ctx.roundRect(px-14,hor-64,86,20,4);ctx.fill();ctx.stroke();
+ctx.beginPath();ctx.roundRect(px-14,hor-41,116,20,4);ctx.fill();ctx.stroke();
+ctx.fillStyle='#fff';ctx.font='bold 10px sans-serif';ctx.textAlign='left';
+ctx.fillText('Улица Пятая',px-8,hor-51);ctx.fillText('твоя мама пузатая',px-8,hor-28);
+
+const s=state.artemSign;ctx.fillStyle='#475569';ctx.fillRect(s.x+38,s.y+s.h,4,hor+12-(s.y+s.h));
+ctx.fillStyle=state.unlockedArtem?'#059669':'#1e40af';ctx.strokeStyle='#93c5fd';ctx.lineWidth=1.5;
+ctx.beginPath();ctx.roundRect(s.x,s.y,s.w,s.h,6);ctx.fill();ctx.stroke();
+ctx.fillStyle='#fff';ctx.font='bold 11px sans-serif';ctx.textAlign='center';ctx.fillText('г. Артём',s.x+s.w/2,s.y+15);
+ctx.font='8px sans-serif';ctx.fillStyle='#bfdbfe';ctx.fillText(state.unlockedArtem?'НАЖМИ!':'500 оч.',s.x+s.w/2,s.y+27);
+
+const pw=156,ph=42,px0=W*0.5-pw/2,py0=H*0.86-ph;
+ctx.fillStyle='#cbd5e1';ctx.fillRect(px0-12,py0+ph-10,pw+24,10);
+ctx.fillStyle='#e2e8f0';ctx.fillRect(px0,py0,pw,ph-10);ctx.strokeStyle='#94a3b8';ctx.lineWidth=1.5;ctx.strokeRect(px0,py0,pw,ph-10);
+ctx.fillStyle='#1e293b';ctx.beginPath();ctx.roundRect(px0+14,py0+6,pw-28,22,5);ctx.fill();
+ctx.fillStyle='#f8fafc';ctx.font='bold 10px sans-serif';ctx.textAlign='center';ctx.fillText('Зелёная Стопа',W*0.5,py0+20);
+
+const fx=W*0.5-6,fy=py0;ctx.save();
+const fg=ctx.createLinearGradient(fx-30,fy-135,fx+65,fy);fg.addColorStop(0,'#4ade80');fg.addColorStop(0.5,'#22c55e');fg.addColorStop(1,'#15803d');
+ctx.fillStyle=fg;ctx.strokeStyle='#14532d';ctx.lineWidth=2.5;
+ctx.beginPath();ctx.moveTo(fx-20,fy-132);ctx.lineTo(fx+14,fy-132);ctx.quadraticCurveTo(fx+16,fy-68,fx+24,fy-38);ctx.quadraticCurveTo(fx+64,fy-32,fx+70,fy-10);ctx.quadraticCurveTo(fx+70,fy,fx+44,fy);ctx.lineTo(fx-22,fy);ctx.quadraticCurveTo(fx-36,fy,fx-32,fy-22);ctx.closePath();ctx.fill();ctx.stroke();
+ctx.strokeStyle='#facc15';ctx.lineWidth=1.8;ctx.setLineDash([4,3]);ctx.beginPath();ctx.arc(fx+18,fy-14,26,3.4,5.9);ctx.stroke();ctx.setLineDash([]);
+for(let t=0;t<5;t++){const tx=fx+34+t*7.5,ty=fy-9+t*1.2,tr=6.8-t*0.6;ctx.fillStyle='#22c55e';ctx.strokeStyle='#14532d';ctx.lineWidth=2;ctx.beginPath();ctx.arc(tx,ty,tr,0,Math.PI*2);ctx.fill();ctx.stroke();}
+ctx.restore();
+
+const nx=state.npc.x,ny=H*0.86;
+ctx.fillStyle='#7e22ce';ctx.beginPath();ctx.arc(nx,ny,16,0,Math.PI*2);ctx.fill();
+ctx.fillStyle='#581c87';ctx.beginPath();ctx.moveTo(nx-10,ny-12);ctx.lineTo(nx-15,ny-22);ctx.lineTo(nx-4,ny-14);ctx.moveTo(nx+10,ny-12);ctx.lineTo(nx+15,ny-22);ctx.lineTo(nx+4,ny-14);ctx.fill();
+ctx.fillStyle='#fff';ctx.beginPath();ctx.arc(nx+4,ny-3,5,0,Math.PI*2);ctx.fill();
+ctx.fillStyle='#000';ctx.beginPath();ctx.arc(nx+5,ny-3,2.2,0,Math.PI*2);ctx.fill();
+if(state.npc.speechT>0){
+ctx.fillStyle='rgba(15,23,42,0.9)';ctx.beginPath();ctx.roundRect(nx-55,ny-46,125,20,6);ctx.fill();
+ctx.fillStyle='#fde047';ctx.font='bold 9.5px sans-serif';ctx.textAlign='center';ctx.fillText(state.npc.speech,nx+7,ny-33);
+}
+
+state.flies.forEach(f=>{
+ctx.save();ctx.translate(f.x,f.y);const wf=Math.sin(f.w)*7;
+ctx.fillStyle='rgba(255,255,255,0.85)';ctx.beginPath();ctx.ellipse(-6,-7+wf*0.3,9,4.5,-0.4,0,Math.PI*2);ctx.ellipse(6,-7-wf*0.3,9,4.5,0.4,0,Math.PI*2);ctx.fill();
+ctx.fillStyle=f.type==='gold'?'#facc15':(f.type==='boss'?'#dc2626':'#1e293b');ctx.beginPath();ctx.ellipse(0,0,f.rad*0.85,f.rad*0.65,0,0,Math.PI*2);ctx.fill();
+ctx.fillStyle='#fff';ctx.beginPath();ctx.arc(-4,-2,4,0,Math.PI*2);ctx.arc(4,-2,4,0,Math.PI*2);ctx.fill();
+ctx.fillStyle='#000';ctx.beginPath();ctx.arc(-3.5,-2,1.8,0,Math.PI*2);ctx.arc(4.5,-2,1.8,0,Math.PI*2);ctx.fill();
+ctx.restore();
+});
+
+const swX=state.pointer.swat>0?state.pointer.x:(W*0.68),swY=state.pointer.swat>0?state.pointer.y:(hor-22);
+ctx.save();ctx.translate(swX,swY);if(state.pointer.swat>0)ctx.rotate(-0.25*state.pointer.swat);
+ctx.fillStyle='#9a3412';ctx.fillRect(-3,16,6,38);
+ctx.fillStyle='rgba(249,115,22,0.88)';ctx.strokeStyle='#c2410c';ctx.lineWidth=2.5;ctx.beginPath();ctx.roundRect(-18,-22,36,38,5);ctx.fill();ctx.stroke();
+ctx.strokeStyle='rgba(255,237,213,0.5)';ctx.lineWidth=1;for(let gx=-12;gx<=12;gx+=6){ctx.beginPath();ctx.moveTo(gx,-20);ctx.lineTo(gx,14);ctx.stroke();}
+ctx.restore();
+}
+
+function drawLevel2(){
+ctx.fillStyle=skyFill();ctx.fillRect(0,0,W,H);const hor=H*0.72;
+[[15,48,155],[70,58,195],[W-135,54,180],[W-72,56,145]].forEach(b=>{ctx.fillStyle='rgba(199,210,254,0.72)';ctx.fillRect(b[0],hor-b[2],b[1],b[2]);});
+ctx.fillStyle='#64748b';ctx.fillRect(0,hor,W,H-hor);
+const sp=getSpire();
+ctx.fillStyle='#e2e8f0';ctx.fillRect(sp.x-32,sp.y+sp.h,sp.w+64,28);ctx.fillStyle='#1e293b';ctx.fillRect(sp.x-22,sp.y+sp.h+5,sp.w+44,18);
+ctx.fillStyle='#fff';ctx.font='bold 9px sans-serif';ctx.textAlign='center';ctx.fillText('Памятник «Штырь»',W*0.5,sp.y+sp.h+17);
+const g=ctx.createLinearGradient(sp.x,0,sp.x+sp.w,0);g.addColorStop(0,'#94a3b8');g.addColorStop(0.5,'#f8fafc');g.addColorStop(1,'#64748b');
+ctx.fillStyle=g;ctx.beginPath();ctx.moveTo(sp.x+sp.w*0.28,sp.y);ctx.lineTo(sp.x+sp.w*0.72,sp.y);ctx.lineTo(sp.x+sp.w,sp.y+sp.h);ctx.lineTo(sp.x,sp.y+sp.h);ctx.closePath();ctx.fill();ctx.strokeStyle='#475569';ctx.lineWidth=2;ctx.stroke();
+ctx.beginPath();ctx.moveTo(sp.x+sp.w*0.28,sp.y);ctx.lineTo(W*0.5,sp.y-26);ctx.lineTo(sp.x+sp.w*0.72,sp.y);ctx.closePath();ctx.fillStyle='#facc15';ctx.fill();
+state.stains.forEach(st=>{ctx.fillStyle=`rgba(255,255,250,${1-st.c*0.7})`;ctx.beginPath();ctx.arc(st.x,st.y,st.r,0,Math.PI*2);ctx.fill();ctx.fillStyle='#65a30d';ctx.beginPath();ctx.arc(st.x+2,st.y+1,st.r*0.42,0,Math.PI*2);ctx.fill();});
+state.poops.forEach(p=>{ctx.fillStyle='#fff';ctx.beginPath();ctx.arc(p.x,p.y,5,0,Math.PI*2);ctx.fill();});
+state.seagulls.forEach(sg=>{ctx.save();ctx.translate(sg.x,sg.y);const fl=Math.sin(sg.w)*8;ctx.strokeStyle='#fff';ctx.lineWidth=3;ctx.beginPath();ctx.moveTo(-15,fl);ctx.quadraticCurveTo(-6,-8,0,0);ctx.quadraticCurveTo(6,-8,15,fl);ctx.stroke();ctx.restore();});
+if(state.pointer.down){ctx.fillStyle=state.unlockedHose?'rgba(56,189,248,0.45)':'rgba(250,204,21,0.7)';ctx.beginPath();ctx.arc(state.pointer.x,state.pointer.y,state.unlockedHose?34:20,0,Math.PI*2);ctx.fill();}
+}
+
+function drawLevel3(){
+const bg=ctx.createLinearGradient(0,0,0,H);bg.addColorStop(0,'#1e1b4b');bg.addColorStop(0.6,'#581c87');bg.addColorStop(1,'#991b1b');ctx.fillStyle=bg;ctx.fillRect(0,0,W,H);
+ctx.fillStyle='#ea580c';ctx.fillRect(0,H-36,W,36);ctx.fillStyle='#facc15';for(let x=0;x<W;x+=36)ctx.fillRect(x,H-32+Math.sin(state.t*0.08+x)*3,22,4);
+const isl=state.island,hv=Math.sin(state.t*0.05)*3;
+ctx.fillStyle='#44403c';ctx.beginPath();ctx.moveTo(isl.x,isl.y+hv);ctx.lineTo(isl.x+isl.w,isl.y+hv);ctx.lineTo(isl.x+isl.w*0.7,isl.y+isl.h+34+hv);ctx.lineTo(isl.x+isl.w*0.5,isl.y+isl.h+52+hv);ctx.lineTo(isl.x+isl.w*0.28,isl.y+isl.h+30+hv);ctx.closePath();ctx.fill();
+ctx.fillStyle='#22c55e';ctx.fillRect(isl.x-3,isl.y-6+hv,isl.w+6,12);
+ctx.fillStyle='#fde047';ctx.fillRect(isl.x+8,isl.y-32+hv,76,16);ctx.fillStyle='#000';ctx.font='bold 8px sans-serif';ctx.textAlign='center';ctx.fillText('Округ Неможище',isl.x+46,isl.y-21+hv);
+state.crystals.forEach(c=>{ctx.save();ctx.translate(c.x,c.y);ctx.rotate(c.rot);ctx.fillStyle='#38bdf8';ctx.beginPath();ctx.moveTo(0,-c.r);ctx.lineTo(c.r*0.7,0);ctx.lineTo(0,c.r);ctx.lineTo(-c.r*0.7,0);ctx.closePath();ctx.fill();ctx.restore();});
+state.sparks.forEach(s=>{ctx.fillStyle='#f97316';ctx.beginPath();ctx.arc(s.x,s.y,s.r,0,Math.PI*2);ctx.fill();});
+const p=state.player;ctx.save();ctx.translate(p.x+15,p.y+hv);ctx.scale(p.facing,1);
+ctx.fillStyle='#7e22ce';ctx.beginPath();ctx.arc(0,18,16,0,Math.PI*2);ctx.fill();
+ctx.fillStyle='#facc15';ctx.beginPath();ctx.moveTo(-8,5);ctx.lineTo(-13,-6);ctx.lineTo(-3,3);ctx.moveTo(8,5);ctx.lineTo(13,-6);ctx.lineTo(3,3);ctx.fill();
+ctx.fillStyle='#fff';ctx.beginPath();ctx.arc(4,14,5,0,Math.PI*2);ctx.fill();ctx.fillStyle='#000';ctx.beginPath();ctx.arc(5,14,2.2,0,Math.PI*2);ctx.fill();
+ctx.restore();
+}
+
+function drawLevel4(){
+ctx.fillStyle='#030712';ctx.fillRect(0,0,W,H);
+state.stars.forEach(st=>{ctx.fillStyle='rgba(255,255,255,0.85)';ctx.fillRect(st.x,st.y,st.s,st.s);});
+// Орбитальная Зелёная Стопа внизу экрана
+ctx.fillStyle='#16a34a';ctx.beginPath();ctx.ellipse(W*0.5,H+12,W*0.55,34,0,Math.PI,0);ctx.fill();
+ctx.strokeStyle='#4ade80';ctx.lineWidth=2;ctx.stroke();
+
+state.lasers.forEach(l=>{ctx.fillStyle='#38bdf8';ctx.fillRect(l.x-2,l.y-10,4,14);});
+state.asteroids.forEach(a=>{
+ctx.save();ctx.translate(a.x,a.y);ctx.rotate(a.rot);
+if(a.isTg){
+ctx.fillStyle='#0ea5e9';ctx.beginPath();ctx.arc(0,0,a.r,0,Math.PI*2);ctx.fill();
+ctx.fillStyle='#fff';ctx.beginPath();ctx.moveTo(-7,0);ctx.lineTo(6,-5);ctx.lineTo(3,6);ctx.lineTo(-1,2);ctx.closePath();ctx.fill();
+}else{
+ctx.fillStyle='#78350f';ctx.strokeStyle='#b45309';ctx.lineWidth=2;
+ctx.beginPath();ctx.arc(0,0,a.r,0,Math.PI*2);ctx.fill();ctx.stroke();
+}
+ctx.restore();
+});
+
+const s=state.ship;ctx.save();ctx.translate(s.x,s.y);
+ctx.fillStyle='#2563eb';ctx.beginPath();ctx.moveTo(0,-20);ctx.lineTo(18,14);ctx.lineTo(0,8);ctx.lineTo(-18,14);ctx.closePath();ctx.fill();
+ctx.fillStyle='#7e22ce';ctx.beginPath();ctx.arc(0,0,8,0,Math.PI*2);ctx.fill();
+ctx.fillStyle='#fff';ctx.beginPath();ctx.arc(0,-2,3.5,0,Math.PI*2);ctx.fill();
+ctx.fillStyle='#000';ctx.beginPath();ctx.arc(0,-2,1.5,0,Math.PI*2);ctx.fill();
+ctx.restore();
+}
+
+function update(){
+if(state.paused)return;state.t++;
+for(let i=state.particles.length-1;i>=0;i--){const p=state.particles[i];p.x+=p.vx;p.y+=p.vy;p.l-=0.05;if(p.l<=0)state.particles.splice(i,1);}
+for(let i=state.texts.length-1;i>=0;i--){const tx=state.texts[i];tx.y-=0.9;tx.life-=0.03;if(tx.life<=0)state.texts.splice(i,1);}
+if(state.pointer.swat>0)state.pointer.swat=Math.max(0,state.pointer.swat-0.14);
+
+if(state.level===1){
+state.npc.x+=state.npc.vx;if(state.npc.x<30||state.npc.x>W-30)state.npc.vx*=-1;
+if(state.npc.speechT>0)state.npc.speechT--;
+if(state.ufo){state.ufo.x+=state.ufo.vx;if(state.ufo.x>W+40){state.ufo=null;state.sunClicks=0;}}
+if(state.flies.length<6&&Math.random()<0.06)spawnFly(false);
+state.flies.forEach(f=>{f.w+=0.55;f.x+=f.vx;f.y+=f.vy+Math.sin(state.t*0.08+f.w)*0.6;if(f.x<18){f.x=18;f.vx=Math.abs(f.vx);}if(f.x>W-18){f.x=W-18;f.vx=-Math.abs(f.vx);}if(f.y<H*0.18){f.y=H*0.18;f.vy=Math.abs(f.vy);}if(f.y>H*0.74){f.y=H*0.74;f.vy=-Math.abs(f.vy);}});
+if(state.flies.length>=4&&state.t%90===0){state.cleanliness=Math.max(20,state.cleanliness-1);cleanVal.textContent=Math.round(state.cleanliness)+' %';}
+}else if(state.level===2){
+if(state.seagulls.length<3&&Math.random()<0.04)spawnSeagull();const sp=getSpire();
+for(let i=state.seagulls.length-1;i>=0;i--){const g=state.seagulls[i];g.x+=g.vx;g.w+=0.25;if(!g.drop&&Math.abs(g.x-W*0.5)<=18){g.drop=true;state.poops.push({x:W*0.5+(Math.random()-0.5)*sp.w*0.5,y:g.y+6,vy:3.8,ty:sp.y+12+Math.random()*(sp.h-20)});}if(g.x<-40||g.x>W+40)state.seagulls.splice(i,1);}
+for(let i=state.poops.length-1;i>=0;i--){const p=state.poops[i];p.y+=p.vy;if(p.y>=p.ty){if(state.stains.length<18){state.stains.push({x:p.x,y:p.ty,r:8+Math.random()*4,c:0});state.cleanliness=Math.max(15,state.cleanliness-4);cleanVal.textContent=Math.round(state.cleanliness)+' %';}state.poops.splice(i,1);}}
+}else if(state.level===3){
+const p=state.player,isl=state.island;
+if(state.keys.left){p.vx=-4;p.facing=-1;}else if(state.keys.right){p.vx=4;p.facing=1;}else p.vx*=0.75;
+p.x+=p.vx;p.vy+=0.52;p.y+=p.vy;
+if(p.vy>=0&&p.y+p.h>=isl.y-6&&p.y+p.h<=isl.y+18&&p.x+p.w>isl.x&&p.x<isl.x+isl.w){p.y=isl.y-6-p.h;p.vy=0;p.grounded=true;p.jumps=0;}else p.grounded=false;
+if(p.y>H-42){sfx.lava();p.x=W*0.5-15;p.y=isl.y-p.h-30;p.vy=0;}
+if(Math.random()<0.04)spawnCrystal();if(Math.random()<0.025)spawnSpark();
+for(let i=state.crystals.length-1;i>=0;i--){const c=state.crystals[i];c.y+=c.vy;c.rot+=0.05;if(Math.abs((p.x+15)-c.x)<22&&Math.abs((p.y+18)-c.y)<24){sfx.crystal();unlockAch(5,'Ловец Кристаллов');addScore(50,c.x,c.y-8,'#38bdf8');state.crystals.splice(i,1);}else if(c.y>H)state.crystals.splice(i,1);}
+for(let i=state.sparks.length-1;i>=0;i--){const s=state.sparks[i];s.x+=s.vx;s.y+=s.vy;s.vy+=0.25;if(Math.abs((p.x+15)-s.x)<18&&Math.abs((p.y+18)-s.y)<20){sfx.lava();unlockAch(6,'Танцор над Лавой');addScore(-20,s.x,s.y-8,'#ef4444');state.sparks.splice(i,1);}else if(s.y>H+15)state.sparks.splice(i,1);}
+}else{
+state.stars.forEach(st=>{st.y+=st.sp;if(st.y>H){st.y=0;st.x=Math.random()*W;}});
+const s=state.ship;
+if(state.keys.left)s.x=Math.max(20,s.x-4.5);
+if(state.keys.right)s.x=Math.min(W-20,s.x+4.5);
+if(Math.random()<0.045)spawnAsteroid();
+for(let i=state.lasers.length-1;i>=0;i--){const l=state.lasers[i];l.y+=l.vy;if(l.y<-15)state.lasers.splice(i,1);}
+for(let i=state.asteroids.length-1;i>=0;i--){
+const a=state.asteroids[i];a.y+=a.vy;a.rot+=0.03;
+let hit=false;
+for(let j=state.lasers.length-1;j>=0;j--){
+const l=state.lasers[j];
+if(Math.hypot(a.x-l.x,a.y-l.y)<=a.r+6){
+state.lasers.splice(j,1);hit=true;
+for(let k=0;k<10;k++)state.particles.push({x:a.x,y:a.y,vx:(Math.random()-0.5)*7,vy:(Math.random()-0.5)*7,col:a.isTg?'#38bdf8':'#f59e0b',l:1});
+if(a.isTg){sfx.gold();addScore(500,a.x,a.y,'#38bdf8');showToast('💎 Бонус Telegram +500!');}
+else{sfx.boom();unlockAch(7,'Космо-Страж');addScore(120,a.x,a.y,'#fde047');}
+break;
+}
+}
+if(hit){state.asteroids.splice(i,1);continue;}
+if(a.y>H-18){
+sfx.lava();state.cleanliness=Math.max(10,state.cleanliness-8);cleanVal.textContent=Math.round(state.cleanliness)+' %';
+state.asteroids.splice(i,1);
+}
+}
+}
+}
+function draw(){
+ctx.clearRect(0,0,W,H);
+if(state.level===1)drawLevel1();
+else if(state.level===2)drawLevel2();
+else if(state.level===3)drawLevel3();
+else drawLevel4();
+state.particles.forEach(p=>{ctx.globalAlpha=Math.max(0,p.l);ctx.fillStyle=p.col;ctx.beginPath();ctx.arc(p.x,p.y,3,0,Math.PI*2);ctx.fill();});
+state.texts.forEach(t=>{ctx.globalAlpha=Math.max(0,t.life);ctx.fillStyle=t.col;ctx.font='bold 15px sans-serif';ctx.textAlign='center';ctx.fillText(t.txt,t.x,t.y);});
+ctx.globalAlpha=1;
+}
+function loop(){update();draw();requestAnimationFrame(loop);}
+loadGame();resizeCanvas();for(let i=0;i<5;i++)spawnFly(true);updateUI();startMusic();loop();
